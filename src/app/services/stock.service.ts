@@ -131,7 +131,8 @@ export class StockService {
   }
 
   // Se reescala en el propio dispositivo antes de subir para no mandar fotos
-  // de varios MB directas de la camara a Storage.
+  // de varios MB directas de la camara a Storage. Se guarda en WebP (y no en
+  // JPEG) para conservar la transparencia de las fotos con el fondo recortado.
   private async uploadProductImage(
     productId: string,
     file: File,
@@ -139,7 +140,7 @@ export class StockService {
     const resized = await this.resizeImage(file);
     const imageRef = ref(this.storage, `products/${productId}`);
 
-    await uploadBytes(imageRef, resized, { contentType: 'image/jpeg' });
+    await uploadBytes(imageRef, resized, { contentType: 'image/webp' });
 
     return getDownloadURL(imageRef);
   }
@@ -147,7 +148,7 @@ export class StockService {
   private async resizeImage(
     file: File,
     maxSize = 800,
-    quality = 0.82,
+    quality = 0.85,
   ): Promise<Blob> {
     const bitmap = await createImageBitmap(file);
     const scale = Math.min(1, maxSize / Math.max(bitmap.width, bitmap.height));
@@ -163,7 +164,7 @@ export class StockService {
       canvas.toBlob(
         (blob) =>
           blob ? resolve(blob) : reject(new Error('No se pudo procesar la imagen.')),
-        'image/jpeg',
+        'image/webp',
         quality,
       );
     });
