@@ -20,3 +20,8 @@
 
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
 }
+
+// Las tablas de estadisticas necesitan mas ancho que los formularios.
+.modal--wide {
+  width: 880px;
+}

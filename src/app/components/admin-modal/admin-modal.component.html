@@ -1,10 +1,11 @@
 <div class="backdrop">
-  <div class="modal">
+  <div class="modal" [class.modal--wide]="view() === 'statistics'">
     @switch (view()) {
       @case ("menu") {
         <app-admin-menu
           (createProduct)="openCreateProduct()"
           (manageProducts)="openManageProducts()"
+          (openStatistics)="openStatistics()"
           (close)="close.emit()"
         />
       }
@@ -25,6 +26,10 @@
           (deleted)="onProductDeleted()"
           (deleteError)="onProductError($event)"
         />
+      }
+
+      @case ("statistics") {
+        <app-statistics (back)="backToMenu()" />
       }
     }
   </div>

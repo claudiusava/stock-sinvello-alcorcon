@@ -22,6 +22,19 @@
       <small>Activar o desactivar productos</small>
     </div>
   </button>
+
+  <button
+    class="admin-menu__card"
+    type="button"
+    (click)="openStatistics.emit()"
+  >
+    <span class="admin-menu__icon">📊</span>
+
+    <div>
+      <strong>Estadísticas</strong>
+      <small>Consumo, duración del stock y avisos</small>
+    </div>
+  </button>
 </div>
 
 <div class="admin-menu__footer">

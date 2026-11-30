@@ -1,0 +1,236 @@
+<h2 class="statistics__title">Estadísticas</h2>
+
+<div class="statistics__tabs" role="tablist">
+  <button
+    class="statistics__tab"
+    type="button"
+    role="tab"
+    [class.statistics__tab--active]="tab() === 'duration'"
+    [attr.aria-selected]="tab() === 'duration'"
+    (click)="selectTab('duration')"
+  >
+    Cuánto dura
+  </button>
+
+  <button
+    class="statistics__tab"
+    type="button"
+    role="tab"
+    [class.statistics__tab--active]="tab() === 'monthly'"
+    [attr.aria-selected]="tab() === 'monthly'"
+    (click)="selectTab('monthly')"
+  >
+    Consumo mensual
+  </button>
+
+  <button
+    class="statistics__tab"
+    type="button"
+    role="tab"
+    [class.statistics__tab--active]="tab() === 'alerts'"
+    [attr.aria-selected]="tab() === 'alerts'"
+    (click)="selectTab('alerts')"
+  >
+    Avisos
+  </button>
+</div>
+
+@switch (status()) {
+  @case ("loading") {
+    <p class="statistics__message">Cargando datos…</p>
+  }
+
+  @case ("error") {
+    <div class="statistics__message">
+      <p>No se pudieron cargar las estadísticas.</p>
+      <button class="button button--secondary button--small" type="button" (click)="load()">
+        Reintentar
+      </button>
+    </div>
+  }
+
+  @case ("ready") {
+    @if (statistics(); as stats) {
+      @switch (tab()) {
+        @case ("duration") {
+          <p class="statistics__hint">
+            Meses que te dura el stock actual al ritmo de consumo medio.
+            Ordenado de menos a más.
+          </p>
+
+          <div class="statistics__table-wrap">
+            <table class="statistics__table">
+              <thead>
+                <tr>
+                  <th>Producto</th>
+                  <th class="statistics__num">Stock</th>
+                  <th class="statistics__num">Consumo/mes</th>
+                  <th class="statistics__num">Dura</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                @for (row of stats.durations; track row.productId) {
+                  <tr>
+                    <td>{{ row.nombre }}</td>
+                    <td class="statistics__num">
+                      {{ format(row.stock) }} <small>{{ row.unidad }}</small>
+                    </td>
+                    <td class="statistics__num">
+                      {{ row.consumoMensual > 0 ? format(row.consumoMensual) : "—" }}
+                    </td>
+                    <td class="statistics__num">
+                      @if (row.mesesRestantes !== null) {
+                        <span
+                          [class]="'statistics__badge statistics__badge--' + durationLevel(row.mesesRestantes)"
+                        >
+                          {{ monthsLabel(row.mesesRestantes) }}
+                        </span>
+                      } @else {
+                        <span class="statistics__muted">Sin datos</span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        @case ("monthly") {
+          <p class="statistics__hint">
+            Unidades consumidas cada mes. No cuenta las correcciones de
+            conteo a mano. Los meses marcados con * están incompletos.
+          </p>
+
+          <div class="statistics__table-wrap">
+            <table class="statistics__table">
+              <thead>
+                <tr>
+                  <th>Producto</th>
+                  @for (column of stats.monthColumns; track column.key) {
+                    <th class="statistics__num">
+                      {{ column.label }}{{ column.partial ? " *" : "" }}
+                    </th>
+                  }
+                  <th class="statistics__num">Total</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                @for (row of stats.monthly; track row.productId) {
+                  <tr>
+                    <td>{{ row.nombre }}</td>
+                    @for (value of row.months; track $index) {
+                      <td class="statistics__num">
+                        {{ value > 0 ? format(value) : "·" }}
+                      </td>
+                    }
+                    <td class="statistics__num statistics__total">
+                      {{ format(row.total) }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        @case ("alerts") {
+          <div class="statistics__alerts">
+            <section>
+              <h3 class="statistics__subtitle">Consumo disparado</h3>
+              <p class="statistics__hint">
+                Productos que en los últimos 30 días han gastado al menos un
+                50 % más de lo habitual.
+              </p>
+
+              @if (stats.spikes.length === 0) {
+                <p class="statistics__empty">Ninguno por ahora.</p>
+              } @else {
+                <ul class="statistics__list">
+                  @for (row of stats.spikes; track row.productId) {
+                    <li>
+                      <strong>{{ row.nombre }}</strong>
+                      <span>
+                        {{ format(row.last30Days) }} {{ row.unidad }} en 30 días
+                        frente a {{ format(row.consumoMensual) }} de media
+                        (×{{ format(row.ratio) }})
+                      </span>
+                    </li>
+                  }
+                </ul>
+              }
+            </section>
+
+            <section>
+              <h3 class="statistics__subtitle">Stock parado</h3>
+              <p class="statistics__hint">
+                Productos con stock que llevan 30 días o más sin consumirse.
+              </p>
+
+              @if (stats.idle.length === 0) {
+                <p class="statistics__empty">Ninguno por ahora.</p>
+              } @else {
+                <ul class="statistics__list">
+                  @for (row of stats.idle; track row.productId) {
+                    <li>
+                      <strong>{{ row.nombre }}</strong>
+                      <span>
+                        {{ format(row.stock) }} {{ row.unidad }} en stock ·
+                        @if (row.daysSinceLastConsumption !== null) {
+                          {{ row.daysSinceLastConsumption }} días sin consumo
+                        } @else {
+                          sin consumos registrados
+                        }
+                      </span>
+                    </li>
+                  }
+                </ul>
+              }
+            </section>
+
+            <section>
+              <h3 class="statistics__subtitle">Correcciones a mano</h3>
+              <p class="statistics__hint">
+                Ráfagas de clics seguidos en un producto. Muchas
+                correcciones indican que el conteo se descuadra.
+              </p>
+
+              @if (stats.corrections.length === 0) {
+                <p class="statistics__empty">Ninguna registrada.</p>
+              } @else {
+                <ul class="statistics__list">
+                  @for (row of stats.corrections; track row.productId) {
+                    <li>
+                      <strong>{{ row.nombre }}</strong>
+                      <span>
+                        {{ row.bursts }} {{ row.bursts === 1 ? "ráfaga" : "ráfagas" }}
+                        · {{ row.clicks }} clics
+                      </span>
+                    </li>
+                  }
+                </ul>
+              }
+            </section>
+          </div>
+        }
+      }
+
+      <p class="statistics__footnote">
+        @if (stats.trackedSince) {
+          Datos desde el {{ formatDate(stats.trackedSince) }} ·
+          {{ stats.movementCount }} movimientos.
+        } @else {
+          Todavía no hay movimientos registrados.
+        }
+      </p>
+    }
+  }
+}
+
+<footer class="statistics__footer">
+  <button class="button button--secondary button--small" type="button" (click)="back.emit()">
+    Volver
+  </button>
+</footer>

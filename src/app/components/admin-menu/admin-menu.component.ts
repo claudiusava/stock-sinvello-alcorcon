@@ -13,5 +13,7 @@ export class AdminMenuComponent {
 
   readonly manageProducts = output<void>();
 
+  readonly openStatistics = output<void>();
+
   readonly close = output<void>();
 }

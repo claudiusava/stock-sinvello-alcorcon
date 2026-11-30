@@ -7,15 +7,21 @@ import {
 import { AdminMenuComponent } from '../admin-menu/admin-menu.component';
 import { ProductFormComponent } from '../product-form/product-form.component';
 import { ManageProductsComponent } from '../manage-products/manage-products.component';
+import { StatisticsComponent } from '../statistics/statistics.component';
 import { StockProduct } from '../../models/stock-product.model';
 import { ToastMessage } from '../../models/toast-message.model';
 
-type AdminView = 'menu' | 'product-form' | 'manage-products';
+type AdminView = 'menu' | 'product-form' | 'manage-products' | 'statistics';
 
 @Component({
   selector: 'app-admin-modal',
   standalone: true,
-  imports: [AdminMenuComponent, ProductFormComponent, ManageProductsComponent],
+  imports: [
+    AdminMenuComponent,
+    ProductFormComponent,
+    ManageProductsComponent,
+    StatisticsComponent,
+  ],
   templateUrl: './admin-modal.component.html',
   styleUrl: './admin-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -33,6 +39,10 @@ export class AdminModalComponent {
 
   openManageProducts(): void {
     this.view.set('manage-products');
+  }
+
+  openStatistics(): void {
+    this.view.set('statistics');
   }
 
   backToMenu(): void {
