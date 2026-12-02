@@ -1,4 +1,5 @@
 import { StockProduct } from '../models/stock-product.model';
+import { Consumption, classifyMovements } from './consumption-classifier';
 import {
   ConsumptionSpike,
   CorrectionStat,
@@ -16,15 +17,10 @@ const SPIKE_RATIO = 1.5;
 const SPIKE_MIN_UNITS = 3;
 const IDLE_DAYS = 30;
 
-// Mismo criterio que el calculo del consumo mensual de las Cloud Functions
-// (functions/src/firestore.service.ts): un hueco de mas de 2 minutos entre
-// movimientos del mismo producto cierra una "sesion" de clics, y solo cuenta
-// como consumo real la sesion de un unico movimiento negativo. Las sesiones de
-// varios clics son correcciones manuales de conteo.
-const SESSION_GAP_MS = 2 * 60 * 1000;
-
+// Que cuenta como consumo real lo decide consumption-classifier.ts, el mismo
+// criterio que usan las Cloud Functions para calcular el consumo mensual.
 interface ProductSessions {
-  genuine: MovementRecord[];
+  genuine: Consumption[];
   bursts: MovementRecord[][];
 }
 
@@ -62,43 +58,12 @@ export class StatisticsCalculator {
   private groupByProduct(
     movements: MovementRecord[],
   ): Map<string, ProductSessions> {
-    const byProduct = new Map<string, MovementRecord[]>();
-
-    for (const movement of movements) {
-      const list = byProduct.get(movement.productId) ?? [];
-
-      list.push(movement);
-      byProduct.set(movement.productId, list);
-    }
-
     const result = new Map<string, ProductSessions>();
 
-    for (const [productId, list] of byProduct) {
-      const sorted = [...list].sort(
-        (a, b) => a.date.getTime() - b.date.getTime(),
-      );
-
-      const sessions: MovementRecord[][] = [];
-
-      for (const movement of sorted) {
-        const current = sessions[sessions.length - 1];
-        const previous = current?.[current.length - 1];
-
-        if (
-          previous &&
-          movement.date.getTime() - previous.date.getTime() <= SESSION_GAP_MS
-        ) {
-          current.push(movement);
-        } else {
-          sessions.push([movement]);
-        }
-      }
-
+    for (const [productId, classification] of classifyMovements(movements)) {
       result.set(productId, {
-        genuine: sessions
-          .filter((session) => session.length === 1 && session[0].quantity < 0)
-          .map((session) => session[0]),
-        bursts: sessions.filter((session) => session.length > 1),
+        genuine: classification.consumptions,
+        bursts: classification.corrections,
       });
     }
 
@@ -190,7 +155,7 @@ export class StatisticsCalculator {
           );
 
           if (index >= 0) {
-            months[index] += Math.abs(movement.quantity);
+            months[index] += movement.units;
           }
         }
 
@@ -218,7 +183,7 @@ export class StatisticsCalculator {
       .map((product) => {
         const last30Days = (sessionsByProduct.get(product.id)?.genuine ?? [])
           .filter((movement) => movement.date.getTime() >= since)
-          .reduce((sum, movement) => sum + Math.abs(movement.quantity), 0);
+          .reduce((sum, movement) => sum + movement.units, 0);
 
         return {
           productId: product.id,
